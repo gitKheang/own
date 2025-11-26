@@ -1,19 +1,24 @@
-import { Shield, Moon, Sun, Menu, X } from "lucide-react";
+import { Shield, Moon, Sun, Menu, X, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "next-themes";
-import { Link, useLocation } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMe } from "@/api/me";
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/sheet";
+import { logout } from "@/api/security";
+import { toast } from "@/components/ui/sonner";
 
 export const Header = () => {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [isMounted, setIsMounted] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [hasSession, setHasSession] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isAppRoute = location.pathname.startsWith("/app");
 
   const profileQuery = useQuery({
@@ -54,6 +59,27 @@ export const Header = () => {
 
   const toggleTheme = () => {
     setTheme(isDark ? "light" : "dark");
+  };
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+
+    setIsLoggingOut(true);
+    try {
+      await logout();
+      toast.success("Signed out");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to log out right now.";
+      toast.error(message);
+    } finally {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("hyow_session");
+      }
+      setHasSession(false);
+      queryClient.removeQueries({ queryKey: ["me"] });
+      setIsLoggingOut(false);
+      navigate("/auth/login", { replace: true });
+    }
   };
 
   const appNavigation = [
@@ -142,6 +168,20 @@ export const Header = () => {
               <Moon className="h-5 w-5" />
             )}
           </Button>
+
+          {isAuthenticated ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              aria-label="Log out"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">Log out</span>
+            </Button>
+          ) : null}
         </div>
       </div>
     </header>
